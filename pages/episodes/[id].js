@@ -7,7 +7,7 @@ import Link from "next/link";
 import { DateTime } from "luxon";
 
 import Page from "../../components/Page";
-import { isPublished } from "../../lib/episodes";
+import { isPublished, fetchAllEpisodes } from "../../lib/episodes";
 
 const PAGESIZE = 30;
 const H2special = (props) => (
@@ -120,37 +120,7 @@ export async function getStaticProps(context) {
 }
 
 export async function getStaticPaths() {
-  const res = await fetch(
-    `https://api.simplecast.com/podcasts/${process.env.PODCAST_ID}/episodes?limit=500&offset=0`,
-    {
-      headers: {
-        authorization: `Bearer ${process.env.SIMPLECAST_API_KEY}`,
-      },
-    }
-  );
-  const initialEpisodes = await res.json();
-  let totalCount = initialEpisodes.count;
-  let offset = 500;
-  const collectCount = Math.max(Math.ceil((totalCount - 500) / offset), 0);
-  let promises = new Array(collectCount).fill(1).map((i, e) => {
-    return fetch(
-      `https://api.simplecast.com/podcasts/${
-        process.env.PODCAST_ID
-      }/episodes?limit=500&offset=${(e + 1) * 500}`,
-      {
-        headers: {
-          authorization: `Bearer ${process.env.SIMPLECAST_API_KEY}`,
-        },
-      }
-    );
-  });
-  const collectionNext = await Promise.all(promises);
-  const collectionNextJson = await Promise.all(
-    collectionNext.map((c) => c.json())
-  );
-  const newCollections = collectionNextJson.map((c) => c.collection);
-  const collection = initialEpisodes.collection.concat(...newCollections);
-  console.log(collection.length);
+  const { collection } = await fetchAllEpisodes();
   const now = new Date();
   return {
     paths: collection
