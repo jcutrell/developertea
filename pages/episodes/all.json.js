@@ -4,6 +4,7 @@ import tw, { styled } from "twin.macro";
 import EpisodeCard from "../../components/EpisodeCard";
 import Link from "next/link";
 import colors from "tailwindcss/colors";
+import { fetchAllEpisodes } from "../../lib/episodes";
 const PAGESIZE = 20;
 
 const Footer = styled.footer`
@@ -44,17 +45,8 @@ export default function EpisodeIndex({ episodes }) {
   );
 }
 
-export async function getServerSideProps(context) {
-  const p = context?.query?.p || 1;
-  const res = await fetch(
-    `https://api.simplecast.com/podcasts/${process.env.PODCAST_ID}/episodes?limit=3000`,
-    {
-      headers: {
-        authorization: `Bearer ${process.env.SIMPLECAST_API_KEY}`,
-      },
-    }
-  );
-  const episodes = await res.json();
+export async function getServerSideProps() {
+  const episodes = await fetchAllEpisodes();
 
   return {
     props: {
