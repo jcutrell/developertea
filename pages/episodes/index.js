@@ -7,6 +7,7 @@ import tw, { styled } from "twin.macro";
 import EpisodeCard from "../../components/EpisodeCard";
 import Link from "next/link";
 import colors from "tailwindcss/colors";
+import { isPublished } from "../../lib/episodes";
 
 const BeehiivEmbed = dynamic(() => import("../../components/BeehiivEmbed"), {
   ssr: false,
@@ -109,14 +110,13 @@ export async function getServerSideProps(context) {
   );
   const episodes = await res.json();
 
-  // Filter out scheduled episodes (episodes with published_at in the future)
+  // Filter out drafts and scheduled episodes
   const now = new Date();
   const filteredEpisodes = {
     ...episodes,
-    collection: (episodes.collection || []).filter(episode => {
-      const publishedAt = new Date(episode.published_at);
-      return publishedAt <= now;
-    })
+    collection: (episodes.collection || []).filter((episode) =>
+      isPublished(episode, now)
+    )
   };
 
   return {

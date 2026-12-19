@@ -1,3 +1,4 @@
+import { isPublished } from "../../../lib/episodes";
 // Next.js API route support: https://nextjs.org/docs/api-routes/introduction
 
 export default async function(req, res){
@@ -25,13 +26,9 @@ export default async function(req, res){
 
     const episode = episodes.collection[0];
 
-    // Check if episode is scheduled (published_at in the future)
-    const now = new Date();
-    const publishedAt = new Date(episode.published_at);
-
-    if (publishedAt > now) {
+    if (!isPublished(episode)) {
       res.statusCode = 500
-      res.json({ error: "Episode is scheduled for future release." })
+      res.json({ error: "Episode is not published." })
     } else {
       res.statusCode = 200
       res.json({ episode })
