@@ -7,6 +7,7 @@ import Link from "next/link";
 import { DateTime } from "luxon";
 
 import Page from "../../components/Page";
+import { isPublished } from "../../lib/episodes";
 
 const PAGESIZE = 30;
 const H2special = (props) => (
@@ -87,7 +88,13 @@ export async function getStaticProps(context) {
       authorization: `Bearer ${process.env.SIMPLECAST_API_KEY}`,
     },
   });
-  const episode = await res.json();
+  const episode = res.ok ? await res.json() : null;
+
+  // Drafts and scheduled episodes get no public page. Re-check hourly so a
+  // scheduled episode appears once it goes live, without a redeploy.
+  if (!isPublished(episode)) {
+    return { notFound: true, revalidate: 3600 };
+  }
 
   // MDX parses as JSX, so HTML void elements (e.g. <br>) must be self-closing
   // or serialize() throws "Unexpected closing tag" / "expected corresponding
@@ -144,8 +151,12 @@ export async function getStaticPaths() {
   const newCollections = collectionNextJson.map((c) => c.collection);
   const collection = initialEpisodes.collection.concat(...newCollections);
   console.log(collection.length);
+  const now = new Date();
   return {
-    paths: collection.map((ep) => `/episodes/${ep.id}`),
-    fallback: false,
+    paths: collection
+      .filter((ep) => isPublished(ep, now))
+      .map((ep) => `/episodes/${ep.id}`),
+    // Episodes published after the last deploy render on first request.
+    fallback: "blocking",
   };
 }

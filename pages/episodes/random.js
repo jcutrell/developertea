@@ -2,6 +2,7 @@ import Head from 'next/head'
 import { useRouter } from 'next/router';
 import styled from 'styled-components';
 import Page from '../../components/Page';
+import { isPublished } from "../../lib/episodes";
 const PAGESIZE = 30
 
 const Footer = styled.footer`
@@ -53,23 +54,23 @@ export async function getStaticProps(context) {
     })
     const episodes = await pickres.json();
     const candidate = episodes.collection[0];
-    const publishedAt = new Date(candidate.published_at);
 
-    if (publishedAt <= now) {
+    if (isPublished(candidate, now)) {
       episode = candidate;
     }
     attempts++;
   }
 
-  // Fallback to first episode if no published episode found
+  // Fallback to the newest published episode. The first item in the list
+  // can be a draft, so look through the first page.
   if (!episode) {
-    const pickres = await fetch(`https://api.simplecast.com/podcasts/${process.env.PODCAST_ID}/episodes?limit=1&offset=0`, {
+    const pickres = await fetch(`https://api.simplecast.com/podcasts/${process.env.PODCAST_ID}/episodes?limit=20&offset=0`, {
       headers: {
         'authorization': `Bearer ${process.env.SIMPLECAST_API_KEY}`
       }
     })
     const episodes = await pickres.json();
-    episode = episodes.collection[0];
+    episode = episodes.collection.find((ep) => isPublished(ep, now)) || null;
   }
 
   return {

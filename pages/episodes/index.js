@@ -7,6 +7,7 @@ import tw, { styled } from "twin.macro";
 import EpisodeCard from "../../components/EpisodeCard";
 import Link from "next/link";
 import colors from "tailwindcss/colors";
+import { isPublished, parsePage } from "../../lib/episodes";
 
 const BeehiivEmbed = dynamic(() => import("../../components/BeehiivEmbed"), {
   ssr: false,
@@ -31,9 +32,10 @@ const PLink = styled(Link)`
 
 export default function EpisodeIndex({ episodes }) {
   const router = useRouter();
-  const { id, p = 1 } = router.query;
-  const currentPage = Number(p);
-  const pageCount = Math.ceil(episodes.count / PAGESIZE);
+  const currentPage = parsePage(router.query.p);
+  const pageCount = Number.isFinite(episodes.count)
+    ? Math.ceil(episodes.count / PAGESIZE)
+    : 0;
 
   return (
     <div>
@@ -96,7 +98,7 @@ export default function EpisodeIndex({ episodes }) {
 }
 
 export async function getServerSideProps(context) {
-  const p = context?.query?.p || 1;
+  const p = parsePage(context?.query?.p);
   const res = await fetch(
     `https://api.simplecast.com/podcasts/${
       process.env.PODCAST_ID
@@ -109,14 +111,13 @@ export async function getServerSideProps(context) {
   );
   const episodes = await res.json();
 
-  // Filter out scheduled episodes (episodes with published_at in the future)
+  // Filter out drafts and scheduled episodes
   const now = new Date();
   const filteredEpisodes = {
     ...episodes,
-    collection: (episodes.collection || []).filter(episode => {
-      const publishedAt = new Date(episode.published_at);
-      return publishedAt <= now;
-    })
+    collection: (episodes.collection || []).filter((episode) =>
+      isPublished(episode, now)
+    )
   };
 
   return {
